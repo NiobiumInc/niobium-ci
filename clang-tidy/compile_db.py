@@ -21,6 +21,7 @@ for every entry naming it, so a source compiled into several targets would other
 be analyzed, and reported, that many times over.
 """
 import argparse
+import functools
 import json
 import os
 import sys
@@ -43,14 +44,22 @@ def db_translation_units(db_path, root):
     """
     with open(db_path, errors="replace") as fh:
         entries = json.load(fh)
-    root = os.path.normpath(root)
+    # The database names files as the build was given them, which may be through a
+    # symbolic link, and `os.getcwd()`, the default root, never does: compare both
+    # resolved, or a checkout reached through a link matches nothing.  The database
+    # was written on this machine, so resolving its paths here is sound.  Each
+    # directory is resolved once.
+    resolve = functools.lru_cache(maxsize=None)(os.path.realpath)
+    root = resolve(root)
     for entry in entries:
         f = entry.get("file")
         if not f:
             continue
         if not os.path.isabs(f):
             f = os.path.join(entry.get("directory", root), f)
-        rel = os.path.relpath(os.path.normpath(f), root)
+        f = os.path.normpath(f)
+        f = os.path.join(resolve(os.path.dirname(f)), os.path.basename(f))
+        rel = os.path.relpath(f, root)
         if not rel.startswith(".."):
             yield rel
 
