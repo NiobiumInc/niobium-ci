@@ -53,6 +53,22 @@ class TranslationUnits(unittest.TestCase):
         db = self.db([{"directory": self.root}, {"directory": self.root, "file": "src/a.cpp"}])
         self.assertEqual(list(compile_db.db_translation_units(db, self.root)), ["src/a.cpp"])
 
+    def link_to_root(self):
+        link = os.path.join(tempfile.mkdtemp(), "checkout")
+        os.symlink(self.root, link)
+        return link
+
+    def test_database_written_through_a_link_matches_the_resolved_root(self):
+        # The build was given the checkout through a link; `os.getcwd()` resolves it.
+        link = self.link_to_root()
+        db = self.db([{"directory": link, "file": f"{link}/src/a.cpp"}])
+        self.assertEqual(list(compile_db.db_translation_units(db, self.root)), ["src/a.cpp"])
+
+    def test_root_given_through_a_link_matches_the_resolved_database(self):
+        link = self.link_to_root()
+        db = self.db([{"directory": self.root, "file": f"{self.root}/src/a.cpp"}])
+        self.assertEqual(list(compile_db.db_translation_units(db, link)), ["src/a.cpp"])
+
 
 class CommandLine(unittest.TestCase):
     """The CLI intersects stdin with the database and nothing else."""
